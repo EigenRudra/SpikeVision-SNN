@@ -1,0 +1,7 @@
+torch
+torchvision
+snntorch
+tonic
+matplotlib
+seaborn
+scikit-learn
