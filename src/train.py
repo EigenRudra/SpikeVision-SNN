@@ -16,7 +16,7 @@ CONFIG={
 	"factor":0.5,	#Spatial factor to compress the 128x128 res to 64x64 to fit in local VRAM
 	"epochs":50,
 	"lr":5e-4,
-	"beta":0.9,
+	"beta":0.7,
 	"data_dir":"./data",
 	"cache_dir":"./cache",
 	"save_path":"outputs/model.pth"
@@ -26,22 +26,20 @@ CONFIG={
 class GestureCSNN(nn.Module):
     def __init__(self, beta):
         super().__init__()
-        spike_grad = surrogate.fast_sigmoid(slope=50)
+        spike_grad=surrogate.fast_sigmoid(slope=50)
         
-        # Removed BatchNorm, kept simple Convolution and Pooling
-        self.conv1 = nn.Conv2d(2, 16, kernel_size=5) 
-        self.pool1 = nn.MaxPool2d(2) 
-        self.lif1 = snn.Leaky(beta=0.7, spike_grad=spike_grad)
+        self.conv1=nn.Conv2d(2, 16, kernel_size=5) 
+        self.pool1=nn.MaxPool2d(2) 
+        self.lif1=snn.Leaky(beta=0.7,spike_grad=spike_grad)
         
-        self.conv2 = nn.Conv2d(16, 32, kernel_size=5)
-        self.pool2 = nn.MaxPool2d(2) 
-        self.lif2 = snn.Leaky(beta=0.85, spike_grad=spike_grad)
+        self.conv2=nn.Conv2d(16, 32,kernel_size=5)
+        self.pool2=nn.MaxPool2d(2) 
+        self.lif2=snn.Leaky(beta=0.85,spike_grad=spike_grad)
         
-        self.flatten = nn.Flatten()
-        self.fc = nn.Linear(32 * 13 * 13, 11) 
-        # Lowered the lobotomy to a gentle 20% regularization
-        self.drop = nn.Dropout(0.2)    
-        self.lif3 = snn.Leaky(beta=0.95, spike_grad=spike_grad)
+        self.flatten=nn.Flatten()
+        self.fc=nn.Linear(32*13*13,11) 
+        self.drop=nn.Dropout(0.2)	# Lowered the lobotomy to a gentle 20% regularization
+        self.lif3=snn.Leaky(beta=0.95,spike_grad=spike_grad)
 
     def forward(self, x):
         mem1 = self.lif1.init_leaky()
@@ -51,21 +49,19 @@ class GestureCSNN(nn.Module):
         spk3_rec, mem3_rec = [], []
 
         for step in range(x.size(0)):
-            # Clean, un-normalized spatial currents
-            cur1 = self.pool1(self.conv1(x[step]))
-            spk1, mem1 = self.lif1(cur1, mem1)
+            cur1=self.pool1(self.conv1(x[step]))
+            spk1,mem1=self.lif1(cur1, mem1)
             
-            cur2 = self.pool2(self.conv2(spk1))
-            spk2, mem2 = self.lif2(cur2, mem2)
+            cur2=self.pool2(self.conv2(spk1))
+            spk2, mem2=self.lif2(cur2, mem2)
             
-            # Apply the 20% Dropout ONLY right before the final Linear guess
-            cur3 = self.fc(self.drop(self.flatten(spk2)))
-            spk3, mem3 = self.lif3(cur3, mem3)
+            cur3=self.fc(self.drop(self.flatten(spk2)))
+            spk3,mem3=self.lif3(cur3,mem3)
             
             spk3_rec.append(spk3)
             mem3_rec.append(mem3)
 
-        return torch.stack(spk3_rec), torch.stack(mem3_rec)
+        return torch.stack(spk3_rec),torch.stack(mem3_rec)
 
 def main():
 		os.makedirs("outputs",exist_ok=True)
@@ -82,14 +78,14 @@ def main():
 		tWidth=int(size[0]*CONFIG["factor"])		#Target width & height
 		tHeight=int(size[1]*CONFIG["factor"])
 
-		# Training Pipeline (Chaotic)
+		# Training Pipeline
 		train_transform = transforms.Compose([
 			transforms.Denoise(filter_time=10000),
 			transforms.Downsample(sensor_size=size, target_size=(tWidth, tHeight)),
 			transforms.ToFrame(sensor_size=(tWidth, tHeight, 2), n_time_bins=CONFIG["Tsteps"])
 		])
 
-		# Testing Pipeline (Clean)
+		# Testing Pipeline
 		test_transform = transforms.Compose([
 			transforms.Denoise(filter_time=10000), 
 			transforms.Downsample(sensor_size=size, target_size=(tWidth, tHeight)),
@@ -124,14 +120,9 @@ def main():
 				data,targets=data.to(device),targets.to(device)
             
 				spkRec,_=net(data)
-				# Calculate standard classification loss
-				base_loss = lossFn(spkRec, targets)
-    
-				# The Energy Tax: 1e-5 penalty for every spike fired across the entire network
-				l1_penalty = 1e-5 * spkRec.sum()
-    
-				# Combined loss
-				loss = base_loss + l1_penalty
+				base_loss=lossFn(spkRec,targets)	#Standard classification loss
+				l1_penalty=1e-5*spkRec.sum()		#1e-5 penalty for every spike fired across the entire network
+				loss=base_loss+l1_penalty			
             
 				optimizer.zero_grad()
 				loss.backward()
